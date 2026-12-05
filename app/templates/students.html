@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Étudiants{% endblock %}
+
+{% block content %}
+{% set can_edit = session.role in ('super_admin', 'admin') %}
+<div id="students-app" data-can-edit="{{ 'true' if can_edit else 'false' }}">
+
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 mb-0">Étudiants</h1>
+      <small class="text-muted">Gestion des étudiants et de leur groupe</small>
+    </div>
+    {% if can_edit %}
+    <button type="button" id="add-student-btn" class="btn btn-primary">
+      <i class="bi bi-plus-lg me-1"></i>Ajouter un étudiant
+    </button>
+    {% endif %}
+  </div>
+
+  {% if can_edit %}
+  <div id="no-groups-alert" class="alert alert-warning d-none" role="alert">
+    Aucun groupe n'existe encore. Crée d'abord un groupe dans la page
+    <a href="/groups" class="alert-link">Groupes</a>, puis reviens ajouter des étudiants.
+  </div>
+  {% endif %}
+
+  <!-- Recherche et filtres -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-5">
+          <input type="search" id="search-input" class="form-control"
+                 placeholder="Rechercher par nom, prénom ou code…"
+                 aria-label="Rechercher un étudiant" autocomplete="off">
+        </div>
+        <div class="col-md-4">
+          <select id="filter-group" class="form-select" aria-label="Filtrer par groupe">
+            <option value="">Tous les groupes</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <select id="per-page" class="form-select" aria-label="Nombre de lignes par page">
+            <option value="10">10 par page</option>
+            <option value="25">25 par page</option>
+            <option value="50">50 par page</option>
+            <option value="100">100 par page</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tableau -->
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span>Liste des étudiants</span>
+      <span class="badge bg-secondary" id="students-count">0</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Code</th>
+            <th>Nom</th>
+            <th>Prénom</th>
+            <th>Email</th>
+            <th>Groupe</th>
+            <th>Visage</th>
+            {% if can_edit %}<th class="text-end">Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody id="students-body">
+          <tr><td colspan="7" class="text-center text-muted py-4">Chargement…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <small class="text-muted" id="page-info"></small>
+      <nav aria-label="Pagination">
+        <ul class="pagination pagination-sm mb-0" id="pagination"></ul>
+      </nav>
+    </div>
+  </div>
+</div>
+
+{% if can_edit %}
+<!-- Fenêtre : ajouter / modifier -->
+<div class="modal fade" id="student-modal" tabindex="-1"
+     aria-labelledby="student-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form class="modal-content" id="student-form" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title" id="student-modal-title">Ajouter un étudiant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <div id="student-form-error" class="alert alert-danger d-none" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="student-code" class="form-label">Code étudiant</label>
+            <input type="text" class="form-control" id="student-code"
+                   maxlength="30" autocomplete="off" required>
+          </div>
+          <div class="col-md-6">
+            <label for="student-group" class="form-label">Groupe</label>
+            <select class="form-select" id="student-group" required>
+              <option value="">Choisir un groupe…</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="student-last-name" class="form-label">Nom</label>
+            <input type="text" class="form-control" id="student-last-name"
+                   maxlength="50" autocomplete="off" required>
+          </div>
+          <div class="col-md-6">
+            <label for="student-first-name" class="form-label">Prénom</label>
+            <input type="text" class="form-control" id="student-first-name"
+                   maxlength="50" autocomplete="off" required>
+          </div>
+          <div class="col-12">
+            <label for="student-email" class="form-label">
+              Email <span class="text-muted">(facultatif)</span>
+            </label>
+            <input type="email" class="form-control" id="student-email"
+                   maxlength="100" autocomplete="off">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="student-save-btn">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Fenêtre : confirmer la suppression -->
+<div class="modal fade" id="delete-modal" tabindex="-1"
+     aria-labelledby="delete-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="delete-modal-title">Supprimer l'étudiant</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">
+          Voulez-vous vraiment supprimer
+          <strong id="delete-student-name"></strong> ? Cette action est définitive.
+        </p>
+        <p class="mb-0 text-muted small">
+          Ses données de reconnaissance faciale seront aussi supprimées.
+          Un étudiant qui a des présences enregistrées ne peut pas être supprimé.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-danger" id="confirm-delete-btn">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/students.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Alertes{% endblock %}
+
+{% block content %}
+<div id="alerts-app">
+
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 mb-0">Alertes de sécurité</h1>
+      <small class="text-muted">Événements signalés par le module de reconnaissance faciale</small>
+    </div>
+    <small class="text-muted" id="last-update"></small>
+  </div>
+
+  <!-- Compteurs (tous les filtres confondus) -->
+  <div class="row row-cols-1 row-cols-sm-3 g-3 mb-3">
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-danger h-100">
+        <div class="card-body">
+          <div class="text-muted small">Nouvelles</div>
+          <div class="stat-value" id="count-new">–</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-warning h-100">
+        <div class="card-body">
+          <div class="text-muted small">Vues</div>
+          <div class="stat-value" id="count-reviewed">–</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-success h-100">
+        <div class="card-body">
+          <div class="text-muted small">Résolues</div>
+          <div class="stat-value" id="count-resolved">–</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtres -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-3">
+          <label for="filter-status" class="form-label small text-muted mb-1">Statut</label>
+          <select id="filter-status" class="form-select">
+            <option value="">Tous les statuts</option>
+            <option value="new">Nouvelle</option>
+            <option value="reviewed">Vue</option>
+            <option value="resolved">Résolue</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label for="filter-type" class="form-label small text-muted mb-1">Type</label>
+          <select id="filter-type" class="form-select">
+            <option value="">Tous les types</option>
+            <option value="unknown_face">Visage inconnu</option>
+            <option value="liveness_failed">Échec de vivacité</option>
+            <option value="recognition_failed">Échec de reconnaissance</option>
+            <option value="multiple_failed_attempts">Tentatives multiples</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="date-from" class="form-label small text-muted mb-1">Du</label>
+          <input type="date" id="date-from" class="form-control">
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="date-to" class="form-label small text-muted mb-1">Au</label>
+          <input type="date" id="date-to" class="form-control">
+        </div>
+        <div class="col-6 col-md-1">
+          <label for="per-page" class="form-label small text-muted mb-1">Par page</label>
+          <select id="per-page" class="form-select">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-1 d-flex align-items-end">
+          <button type="button" id="reset-btn" class="btn btn-outline-secondary w-100"
+                  title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tableau -->
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span>Historique des alertes</span>
+      <span class="badge bg-secondary" id="alerts-count">0</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Date</th>
+            <th>Type</th>
+            <th>Étudiant</th>
+            <th>Confiance</th>
+            <th>Description</th>
+            <th>Statut</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="alerts-body">
+          <tr><td colspan="7" class="text-center text-muted py-4">Chargement…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <small class="text-muted" id="page-info"></small>
+      <nav aria-label="Pagination">
+        <ul class="pagination pagination-sm mb-0" id="pagination"></ul>
+      </nav>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/alerts.js') }}"></script>
+{% endblock %}

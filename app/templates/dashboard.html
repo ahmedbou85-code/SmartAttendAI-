@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <h1 class="h3 mb-0">Dashboard</h1>
+    <small class="text-muted">Bienvenue, {{ session.full_name }}</small>
+  </div>
+  <small class="text-muted" id="last-update"></small>
+</div>
+
+<div id="dash-error" class="alert alert-danger d-none" role="alert"></div>
+
+<!-- Chiffres clés -->
+<div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+  <div class="col">
+    <div class="card stat-card border-start border-4 border-primary h-100">
+      <div class="card-body">
+        <div class="text-muted small">Étudiants</div>
+        <div class="stat-value" id="stat-students">–</div>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card stat-card border-start border-4 border-info h-100">
+      <div class="card-body">
+        <div class="text-muted small">Groupes</div>
+        <div class="stat-value" id="stat-groups">–</div>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card stat-card border-start border-4 border-success h-100">
+      <div class="card-body">
+        <div class="text-muted small">Présents aujourd'hui</div>
+        <div class="stat-value" id="stat-present">–</div>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card stat-card border-start border-4 border-warning h-100">
+      <div class="card-body">
+        <div class="text-muted small">Retards aujourd'hui</div>
+        <div class="stat-value" id="stat-late">–</div>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card stat-card border-start border-4 border-danger h-100">
+      <div class="card-body">
+        <div class="text-muted small">Absents aujourd'hui</div>
+        <div class="stat-value" id="stat-absent">–</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Graphiques -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Répartition du jour</div>
+      <div class="card-body">
+        <div id="chart-today-box" class="chart-box d-none">
+          <canvas id="chart-today"></canvas>
+        </div>
+        <p id="today-empty" class="text-muted text-center my-5">
+          Aucune donnée de présence aujourd'hui
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Présences des 7 derniers jours</div>
+      <div class="card-body">
+        <div class="chart-box">
+          <canvas id="chart-week"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Alertes (masquées pour les enseignants) -->
+{% if session.role in ('super_admin', 'admin') %}
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Dernières alertes de sécurité</span>
+    <span id="alerts-new-badge" class="badge bg-danger d-none">
+      <span id="alerts-new-count">0</span> nouvelle(s)
+    </span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Date</th>
+          <th>Type</th>
+          <th>Étudiant</th>
+          <th>Confiance</th>
+          <th>Statut</th>
+        </tr>
+      </thead>
+      <tbody id="alerts-body">
+        <tr><td colspan="5" class="text-center text-muted py-4">Chargement…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

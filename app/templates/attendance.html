@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Présences{% endblock %}
+
+{% block content %}
+{% set can_delete = session.role in ('super_admin', 'admin') %}
+<div id="attendance-app"
+     data-can-delete="{{ 'true' if can_delete else 'false' }}"
+     data-checkout="{{ 'true' if checkout_enabled else 'false' }}">
+
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h1 class="h3 mb-0">Présences</h1>
+      <small class="text-muted">
+        Historique et enregistrement des présences
+        (retard au-delà de {{ late_tolerance }} min après le début de la séance)
+      </small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      <button type="button" id="absent-btn" class="btn btn-outline-secondary">
+        <i class="bi bi-person-x me-1"></i>Marquer les absents
+      </button>
+      <button type="button" id="add-attendance-btn" class="btn btn-primary">
+        <i class="bi bi-plus-lg me-1"></i>Enregistrer une présence
+      </button>
+    </div>
+  </div>
+
+  <!-- Statistiques (selon les filtres) -->
+  <div class="row row-cols-2 row-cols-md-3 row-cols-xl-5 g-3 mb-3">
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-primary h-100">
+        <div class="card-body">
+          <div class="text-muted small">Enregistrements</div>
+          <div class="stat-value" id="stat-total">–</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-success h-100">
+        <div class="card-body">
+          <div class="text-muted small">Présents</div>
+          <div class="stat-value" id="stat-present">–</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-warning h-100">
+        <div class="card-body">
+          <div class="text-muted small">Retards</div>
+          <div class="stat-value" id="stat-late">–</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-danger h-100">
+        <div class="card-body">
+          <div class="text-muted small">Absents</div>
+          <div class="stat-value" id="stat-absent">–</div>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card stat-card border-start border-4 border-info h-100">
+        <div class="card-body">
+          <div class="text-muted small">Taux de présence</div>
+          <div class="stat-value" id="stat-rate">–</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtres -->
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label for="search-input" class="form-label small text-muted mb-1">Étudiant</label>
+          <input type="search" id="search-input" class="form-control"
+                 placeholder="Nom, prénom ou code…" autocomplete="off">
+        </div>
+        <div class="col-md-4">
+          <label for="filter-group" class="form-label small text-muted mb-1">Groupe</label>
+          <select id="filter-group" class="form-select">
+            <option value="">Tous les groupes</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label for="filter-module" class="form-label small text-muted mb-1">Module</label>
+          <select id="filter-module" class="form-select">
+            <option value="">Tous les modules</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="date-from" class="form-label small text-muted mb-1">Du</label>
+          <input type="date" id="date-from" class="form-control">
+        </div>
+        <div class="col-6 col-md-3">
+          <label for="date-to" class="form-label small text-muted mb-1">Au</label>
+          <input type="date" id="date-to" class="form-control">
+        </div>
+        <div class="col-md-3">
+          <label for="filter-status" class="form-label small text-muted mb-1">Statut</label>
+          <select id="filter-status" class="form-select">
+            <option value="">Tous les statuts</option>
+            <option value="present">Présent</option>
+            <option value="late">Retard</option>
+            <option value="absent">Absent</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label for="per-page" class="form-label small text-muted mb-1">Par page</label>
+          <select id="per-page" class="form-select">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <div class="col-6 col-md-1 d-flex align-items-end">
+          <button type="button" id="reset-btn" class="btn btn-outline-secondary w-100"
+                  title="Réinitialiser les filtres" aria-label="Réinitialiser les filtres">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tableau -->
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span>Historique des présences</span>
+      <span class="badge bg-secondary" id="attendance-count">0</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Date</th>
+            <th>Étudiant</th>
+            <th>Groupe</th>
+            <th>Séance</th>
+            <th>Arrivée</th>
+            {% if checkout_enabled %}<th>Départ</th>{% endif %}
+            <th>Statut</th>
+            <th>Méthode</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="attendance-body">
+          <tr><td colspan="9" class="text-center text-muted py-4">Chargement…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <small class="text-muted" id="page-info"></small>
+      <nav aria-label="Pagination">
+        <ul class="pagination pagination-sm mb-0" id="pagination"></ul>
+      </nav>
+    </div>
+  </div>
+</div>
+
+<!-- Fenêtre : enregistrer une présence -->
+<div class="modal fade" id="record-modal" tabindex="-1"
+     aria-labelledby="record-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form class="modal-content" id="record-form" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title" id="record-modal-title">Enregistrer une présence</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <div id="record-form-error" class="alert alert-danger d-none" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label for="record-date" class="form-label">Date</label>
+            <input type="date" class="form-control" id="record-date" required>
+          </div>
+          <div class="col-md-8">
+            <label for="record-session" class="form-label">Séance</label>
+            <select class="form-select" id="record-session" required>
+              <option value="">Choisir d'abord une date</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label for="record-student" class="form-label">Étudiant</label>
+            <select class="form-select" id="record-student" required>
+              <option value="">Choisir d'abord une séance</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="record-status" class="form-label">Statut</label>
+            <select class="form-select" id="record-status">
+              <option value="auto">Automatique (selon l'heure d'arrivée)</option>
+              <option value="present">Présent</option>
+              <option value="late">En retard</option>
+              <option value="absent">Absent</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="record-time" class="form-label">
+              Heure d'arrivée <span class="text-muted">(facultatif)</span>
+            </label>
+            <input type="time" class="form-control" id="record-time">
+          </div>
+          <div class="col-12">
+            <div class="form-text">
+              Retard automatique au-delà de {{ late_tolerance }} minutes après le début
+              de la séance. Si l'heure est vide et que la date est aujourd'hui,
+              l'heure actuelle est utilisée.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="record-save-btn">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Fenêtre : marquer les absents -->
+<div class="modal fade" id="absent-modal" tabindex="-1"
+     aria-labelledby="absent-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="absent-form" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title" id="absent-modal-title">Marquer les absents</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <div id="absent-form-error" class="alert alert-danger d-none" role="alert"></div>
+        <div class="row g-3">
+          <div class="col-12">
+            <label for="absent-date" class="form-label">Date</label>
+            <input type="date" class="form-control" id="absent-date" required>
+          </div>
+          <div class="col-12">
+            <label for="absent-session" class="form-label">Séance</label>
+            <select class="form-select" id="absent-session" required>
+              <option value="">Choisir d'abord une date</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <div class="form-text">
+              Tous les étudiants du groupe qui n'ont pas encore de présence pour cette
+              séance seront marqués absents. Ceux déjà enregistrés ne changent pas.
+              À faire en fin de séance.
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-warning" id="absent-save-btn">Marquer les absents</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Fenêtre : modifier -->
+<div class="modal fade" id="edit-modal" tabindex="-1"
+     aria-labelledby="edit-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="edit-form" novalidate>
+      <div class="modal-header">
+        <h5 class="modal-title" id="edit-modal-title">Modifier la présence</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <div id="edit-form-error" class="alert alert-danger d-none" role="alert"></div>
+        <p class="text-muted small" id="edit-info"></p>
+        <div class="row g-3">
+          <div class="col-12">
+            <label for="edit-status" class="form-label">Statut</label>
+            <select class="form-select" id="edit-status">
+              <option value="auto">Automatique (selon l'heure d'arrivée)</option>
+              <option value="present">Présent</option>
+              <option value="late">En retard</option>
+              <option value="absent">Absent</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="edit-in" class="form-label">Heure d'arrivée</label>
+            <input type="time" class="form-control" id="edit-in">
+          </div>
+          {% if checkout_enabled %}
+          <div class="col-6">
+            <label for="edit-out" class="form-label">Heure de départ</label>
+            <input type="time" class="form-control" id="edit-out">
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="submit" class="btn btn-primary" id="edit-save-btn">Enregistrer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if can_delete %}
+<!-- Fenêtre : confirmer la suppression -->
+<div class="modal fade" id="delete-modal" tabindex="-1"
+     aria-labelledby="delete-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="delete-modal-title">Supprimer la présence</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        Voulez-vous vraiment supprimer la présence de
+        <strong id="delete-info"></strong> ? Cette action est définitive.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+        <button type="button" class="btn btn-danger" id="confirm-delete-btn">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/attendance.js') }}"></script>
+{% endblock %}
